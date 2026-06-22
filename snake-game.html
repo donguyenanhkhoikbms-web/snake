@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rắn Săn Mồi</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #060a10;
+    --panel:     #0d1520;
+    --border:    #1a2e4a;
+    --snake-h:   #00ffe7;
+    --snake-b:   #00b4a0;
+    --food:      #ff4060;
+    --food-glow: #ff406088;
+    --score:     #f0c040;
+    --text:      #8ab4cc;
+    --dim:       #3a5a72;
+    --danger:    #ff3060;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    overflow: hidden;
+  }
+
+  /* ── Title ── */
+  h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: clamp(1.2rem, 4vw, 2rem);
+    letter-spacing: .2em;
+    color: var(--snake-h);
+    text-shadow: 0 0 18px var(--snake-h), 0 0 40px #00ffe740;
+    margin-bottom: 1rem;
+    text-transform: uppercase;
+  }
+
+  /* ── Layout ── */
+  .wrapper {
+    display: flex;
+    gap: 1.5rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* ── Game canvas area ── */
+  .canvas-wrap {
+    position: relative;
+  }
+
+  canvas {
+    display: block;
+    border: 2px solid var(--border);
+    box-shadow: 0 0 30px #00ffe718, inset 0 0 60px #000a;
+    background: var(--panel);
+  }
+
+  /* ── Overlay (start / game-over) ── */
+  #overlay {
+    position: absolute;
+    inset: 0;
+    background: #060a10cc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    backdrop-filter: blur(2px);
+  }
+  #overlay.hidden { display: none; }
+
+  #overlay-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(1.4rem, 5vw, 2.2rem);
+    font-weight: 700;
+    color: var(--snake-h);
+    text-shadow: 0 0 16px var(--snake-h);
+    text-align: center;
+  }
+  #overlay-title.dead { color: var(--danger); text-shadow: 0 0 16px var(--danger); }
+
+  #overlay-sub {
+    font-size: .85rem;
+    color: var(--dim);
+    text-align: center;
+    line-height: 1.7;
+  }
+
+  #overlay-score {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.1rem;
+    color: var(--score);
+  }
+
+  .btn {
+    margin-top: .5rem;
+    padding: .6rem 2rem;
+    background: transparent;
+    border: 2px solid var(--snake-h);
+    color: var(--snake-h);
+    font-family: 'Orbitron', sans-serif;
+    font-size: .85rem;
+    letter-spacing: .15em;
+    cursor: pointer;
+    transition: background .15s, box-shadow .15s;
+  }
+  .btn:hover, .btn:focus {
+    background: #00ffe712;
+    box-shadow: 0 0 14px var(--snake-h);
+    outline: none;
+  }
+
+  /* ── Side panel ── */
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    min-width: 140px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: .9rem 1.1rem;
+  }
+
+  .card-label {
+    font-size: .65rem;
+    letter-spacing: .2em;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: .35rem;
+  }
+
+  .card-value {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--score);
+    line-height: 1;
+  }
+  .card-value.small { font-size: 1.1rem; }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: .2rem 0; }
+
+  /* ── Keys legend ── */
+  .legend { display: flex; flex-direction: column; gap: .45rem; }
+  .legend-row { display: flex; align-items: center; gap: .5rem; font-size: .75rem; color: var(--dim); }
+  .key {
+    background: #1a2e4a;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: .1rem .38rem;
+    font-size: .7rem;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  /* ── Speed meter ── */
+  .speed-bar-wrap { margin-top: .4rem; }
+  .speed-bar-track {
+    height: 5px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .speed-bar-fill {
+    height: 100%;
+    background: var(--snake-h);
+    box-shadow: 0 0 8px var(--snake-h);
+    border-radius: 3px;
+    transition: width .3s;
+    width: 10%;
+  }
+
+  /* ── Mobile controls ── */
+  .mobile-controls {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: .3rem;
+    margin-top: .8rem;
+  }
+  .mobile-row { display: flex; gap: .3rem; }
+  .dpad {
+    width: 52px; height: 52px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 1.3rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .1s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dpad:active { background: #1a2e4a; }
+
+  @media (max-width: 600px) {
+    .side { display: none; }
+    .mobile-controls { display: flex; }
+    h1 { font-size: 1.1rem; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🐍 Rắn Săn Mồi</h1>
+
+<div class="wrapper">
+  <!-- Side panel LEFT -->
+  <div class="side">
+    <div class="card">
+      <div class="card-label">Điểm</div>
+      <div class="card-value" id="score-display">0</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Kỷ lục</div>
+      <div class="card-value" id="best-display">0</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Cấp độ</div>
+      <div class="card-value small" id="level-display">1</div>
+      <div class="speed-bar-wrap">
+        <div class="speed-bar-track"><div class="speed-bar-fill" id="speed-bar"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Canvas -->
+  <div class="canvas-wrap">
+    <canvas id="c"></canvas>
+
+    <div id="overlay">
+      <div id="overlay-title">RẮN SĂN MỒI</div>
+      <div id="overlay-sub">Dùng phím mũi tên hoặc WASD<br>để điều khiển rắn.<br>Ăn mồi để tăng điểm!</div>
+      <button class="btn" id="start-btn">BẮT ĐẦU</button>
+    </div>
+  </div>
+
+  <!-- Side panel RIGHT -->
+  <div class="side">
+    <div class="card">
+      <div class="card-label">Chiều dài</div>
+      <div class="card-value small" id="length-display">1</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Điều khiển</div>
+      <div class="legend">
+        <div class="legend-row"><span class="key">W</span><span class="key">▲</span> Lên</div>
+        <div class="legend-row"><span class="key">S</span><span class="key">▼</span> Xuống</div>
+        <div class="legend-row"><span class="key">A</span><span class="key">◀</span> Trái</div>
+        <div class="legend-row"><span class="key">D</span><span class="key">▶</span> Phải</div>
+        <hr class="divider">
+        <div class="legend-row"><span class="key">P</span> Tạm dừng</div>
+        <div class="legend-row"><span class="key">R</span> Chơi lại</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile d-pad -->
+<div class="mobile-controls">
+  <div class="mobile-row">
+    <button class="dpad" id="btn-up">▲</button>
+  </div>
+  <div class="mobile-row">
+    <button class="dpad" id="btn-left">◀</button>
+    <button class="dpad" id="btn-down">▼</button>
+    <button class="dpad" id="btn-right">▶</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ── Config ──────────────────────────────────────────────────
+  const COLS = 25, ROWS = 25, CELL = 20;
+  const BASE_INTERVAL = 140; // ms
+  const SPEED_STEP    = 8;   // ms faster per level
+  const SCORE_PER_FOOD = 10;
+  const FOOD_PER_LEVEL = 5;
+
+  // ── Canvas ──────────────────────────────────────────────────
+  const canvas = document.getElementById('c');
+  canvas.width  = COLS * CELL;
+  canvas.height = ROWS * CELL;
+  const ctx = canvas.getContext('2d');
+
+  // ── DOM refs ────────────────────────────────────────────────
+  const overlay        = document.getElementById('overlay');
+  const overlayTitle   = document.getElementById('overlay-title');
+  const overlaySub     = document.getElementById('overlay-sub');
+  const overlayScore   = document.createElement('div');
+  overlayScore.id = 'overlay-score';
+  overlay.insertBefore(overlayScore, overlay.querySelector('.btn'));
+
+  const startBtn       = document.getElementById('start-btn');
+  const scoreEl        = document.getElementById('score-display');
+  const bestEl         = document.getElementById('best-display');
+  const levelEl        = document.getElementById('level-display');
+  const lengthEl       = document.getElementById('length-display');
+  const speedBar       = document.getElementById('speed-bar');
+
+  // ── State ───────────────────────────────────────────────────
+  let snake, dir, nextDir, food, score, best, level, foodEaten;
+  let paused = false, running = false, dead = false;
+  let lastTime = 0, elapsed = 0;
+
+  best = parseInt(localStorage.getItem('snake_best') || '0');
+  bestEl.textContent = best;
+
+  // ── Init ────────────────────────────────────────────────────
+  function initGame() {
+    const cx = Math.floor(COLS / 2), cy = Math.floor(ROWS / 2);
+    snake    = [{ x: cx, y: cy }, { x: cx - 1, y: cy }, { x: cx - 2, y: cy }];
+    dir      = { x: 1, y: 0 };
+    nextDir  = { x: 1, y: 0 };
+    score    = 0;
+    level    = 1;
+    foodEaten = 0;
+    dead     = false;
+    paused   = false;
+    placeFood();
+    updateHUD();
+  }
+
+  function placeFood() {
+    let pos;
+    do {
+      pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+    } while (snake.some(s => s.x === pos.x && s.y === pos.y));
+    food = pos;
+  }
+
+  // ── Main loop ───────────────────────────────────────────────
+  function loop(ts) {
+    if (!running) return;
+    requestAnimationFrame(loop);
+
+    const interval = Math.max(50, BASE_INTERVAL - (level - 1) * SPEED_STEP);
+    elapsed += ts - lastTime;
+    lastTime = ts;
+
+    if (!paused && !dead && elapsed >= interval) {
+      elapsed = 0;
+      step();
+    }
+    draw();
+  }
+
+  function step() {
+    dir = { ...nextDir };
+
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+    // Wall collision
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) { endGame(); return; }
+    // Self collision
+    if (snake.some(s => s.x === head.x && s.y === head.y)) { endGame(); return; }
+
+    snake.unshift(head);
+
+    if (head.x === food.x && head.y === food.y) {
+      score += SCORE_PER_FOOD * level;
+      foodEaten++;
+      if (foodEaten % FOOD_PER_LEVEL === 0) level++;
+      placeFood();
+    } else {
+      snake.pop();
+    }
+    updateHUD();
+  }
+
+  // ── Draw ────────────────────────────────────────────────────
+  // Reuse gradient objects
+  let headGrad = null;
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Grid
+    ctx.strokeStyle = '#0d1520';
+    ctx.lineWidth   = .5;
+    for (let x = 0; x < COLS; x++) {
+      for (let y = 0; y < ROWS; y++) {
+        ctx.strokeRect(x * CELL, y * CELL, CELL, CELL);
+      }
+    }
+
+    // Food
+    const fx = food.x * CELL + CELL / 2, fy = food.y * CELL + CELL / 2, fr = CELL / 2 - 2;
+    ctx.save();
+    ctx.shadowColor = '#ff4060';
+    ctx.shadowBlur  = 18;
+    ctx.fillStyle   = '#ff4060';
+    ctx.beginPath();
+    ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // shine
+    ctx.fillStyle = 'rgba(255,255,255,.35)';
+    ctx.beginPath();
+    ctx.arc(fx - fr * .3, fy - fr * .3, fr * .3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Snake
+    const len = snake.length;
+    snake.forEach((seg, i) => {
+      const t   = i / Math.max(len - 1, 1);
+      const r   = seg.x * CELL + 2, top = seg.y * CELL + 2;
+      const w   = CELL - 4, h = CELL - 4;
+      const alpha = 1 - t * .6;
+
+      if (i === 0) {
+        // Head glow
+        ctx.save();
+        ctx.shadowColor = '#00ffe7';
+        ctx.shadowBlur  = 20;
+        ctx.fillStyle   = '#00ffe7';
+        roundRect(ctx, r, top, w, h, 4);
+        ctx.fill();
+        ctx.restore();
+        // eyes
+        drawEyes(seg);
+      } else {
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle   = i % 2 === 0 ? '#00b4a0' : '#009880';
+        roundRect(ctx, r + 1, top + 1, w - 2, h - 2, 3);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    });
+
+    // Pause overlay
+    if (paused && !dead) {
+      ctx.fillStyle = 'rgba(6,10,16,.6)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#00ffe7';
+      ctx.font = `bold 28px 'Orbitron', monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TẠM DỪNG', canvas.width / 2, canvas.height / 2);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  function drawEyes(seg) {
+    const cx = seg.x * CELL + CELL / 2, cy = seg.y * CELL + CELL / 2;
+    const er = 2.5;
+    const offsets = dir.y === 0
+      ? [{ ex: dir.x * 2, ey: -4 }, { ex: dir.x * 2, ey: 4 }]
+      : [{ ex: -4, ey: dir.y * 2 }, { ex: 4, ey: dir.y * 2 }];
+
+    offsets.forEach(({ ex, ey }) => {
+      ctx.fillStyle = '#060a10';
+      ctx.beginPath();
+      ctx.arc(cx + ex, cy + ey, er, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(cx + ex + .7, cy + ey - .7, er * .45, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+
+  // ── HUD ─────────────────────────────────────────────────────
+  function updateHUD() {
+    scoreEl.textContent  = score;
+    levelEl.textContent  = level;
+    lengthEl.textContent = snake.length;
+    if (score > best) {
+      best = score;
+      localStorage.setItem('snake_best', best);
+      bestEl.textContent = best;
+    }
+    const maxLevel = 10;
+    const pct = Math.min(((level - 1) / (maxLevel - 1)) * 100, 100);
+    speedBar.style.width = Math.max(pct, 8) + '%';
+  }
+
+  // ── Game over ───────────────────────────────────────────────
+  function endGame() {
+    dead    = true;
+    running = false;
+
+    overlayTitle.textContent = '🐍 TÚC TẮC RỒI!';
+    overlayTitle.className   = 'dead';
+    overlayScore.textContent = `Điểm: ${score}  |  Kỷ lục: ${best}`;
+    overlaySub.textContent   = 'Nhấn CHƠI LẠI hoặc phím R để thử lại.';
+    startBtn.textContent     = 'CHƠI LẠI';
+    overlay.classList.remove('hidden');
+  }
+
+  // ── Start ───────────────────────────────────────────────────
+  function startGame() {
+    initGame();
+    overlay.classList.add('hidden');
+    running = true;
+    lastTime = performance.now();
+    elapsed  = 0;
+    requestAnimationFrame(t => { lastTime = t; loop(t); });
+  }
+
+  // ── Input ───────────────────────────────────────────────────
+  const keyMap = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    w: 'up', s: 'down', a: 'left', d: 'right',
+    W: 'up', S: 'down', A: 'left', D: 'right',
+  };
+  const DIRS = {
+    up:    { x: 0, y: -1 },
+    down:  { x: 0, y:  1 },
+    left:  { x: -1, y: 0 },
+    right: { x:  1, y: 0 },
+  };
+
+  function applyDir(d) {
+    const nd = DIRS[d];
+    if (!nd) return;
+    // Prevent 180
+    if (nd.x === -dir.x && nd.y === -dir.y) return;
+    nextDir = nd;
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'p' || e.key === 'P') { if (running || paused) paused = !paused; return; }
+    if (e.key === 'r' || e.key === 'R') { startGame(); return; }
+    if (e.key === ' ') { e.preventDefault(); if (!running && !dead) startGame(); else paused = !paused; return; }
+    const d = keyMap[e.key];
+    if (d) { e.preventDefault(); applyDir(d); }
+  });
+
+  startBtn.addEventListener('click', startGame);
+
+  // Mobile d-pad
+  document.getElementById('btn-up')   .addEventListener('click', () => applyDir('up'));
+  document.getElementById('btn-down') .addEventListener('click', () => applyDir('down'));
+  document.getElementById('btn-left') .addEventListener('click', () => applyDir('left'));
+  document.getElementById('btn-right').addEventListener('click', () => applyDir('right'));
+
+  // Swipe support
+  let tx0, ty0;
+  canvas.addEventListener('touchstart', e => {
+    tx0 = e.touches[0].clientX; ty0 = e.touches[0].clientY;
+  }, { passive: true });
+  canvas.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - tx0;
+    const dy = e.changedTouches[0].clientY - ty0;
+    if (Math.abs(dx) > Math.abs(dy)) applyDir(dx > 0 ? 'right' : 'left');
+    else applyDir(dy > 0 ? 'down' : 'up');
+  }, { passive: true });
+
+  // Initial draw
+  draw();
+})();
+</script>
+</body>
+</html>
